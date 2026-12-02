@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controle de Frota de Test Drive</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{navy:'#001E50',royal:'#0B3A8C',volt:'#0A5BD3',emer:'#10B981',line:'#D5DCE6',bg:'#EEF1F6'}}}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+html{font-size:15px}
+body{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:.875rem;line-height:1.5;color:#2B3A55;-webkit-font-smoothing:antialiased}
+h1{font-size:1.3rem;font-weight:700;color:#001E50;letter-spacing:-.01em;line-height:1.25}
+h2{font-size:.76rem;font-weight:700;color:#001E50;text-transform:uppercase;letter-spacing:.06em}
+.sub{color:#5B6B85;margin-top:.15rem;font-size:.85rem}
+.view>.mb-6:first-child{margin-bottom:1.25rem!important;padding-bottom:.9rem;border-bottom:1px solid #D5DCE6}
+#hd{background:#001E50;color:#fff}
+@media(min-width:768px){#hd{margin-left:15rem;background:#fff;color:#001E50;border-bottom:1px solid #D5DCE6;box-shadow:0 1px 2px #001E500D}}
+.card{background:#fff;border:1px solid #D5DCE6;border-radius:.375rem;box-shadow:0 1px 2px #001E5010}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:.75rem;min-height:2.9rem;padding:.5rem 1rem;border-bottom:1px solid #D5DCE6;background:#F4F6FA;border-radius:.375rem .375rem 0 0}
+.cb{padding:1rem}.kpi{padding:.9rem 1rem;border-left:4px solid #0B3A8C}
+.lb{display:block;margin-bottom:.3rem;font-size:.72rem;font-weight:600;color:#5B6B85;text-transform:uppercase;letter-spacing:.03em}
+.inp{width:100%;height:2.35rem;padding:0 .7rem;border:1px solid #B8C3D4;border-radius:.3rem;background:#fff;color:#001E50;font-size:.875rem;transition:border-color .15s,box-shadow .15s}
+.inp::placeholder{color:#94A3B8}
+.inp:focus{outline:0;border-color:#0B3A8C;box-shadow:0 0 0 2px #00B0F044}
+.inp[readonly]{background:#EEF1F6;color:#5B6B85}
+input[type=color].inp{padding:.2rem}
+.bad{border-color:#DC2626!important;box-shadow:0 0 0 2px #DC262622!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;height:2.35rem;padding:0 1rem;border:1px solid transparent;border-radius:.3rem;font-size:.85rem;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s}
+.btn:focus-visible,#nav button:focus-visible,.opt:focus-visible{outline:2px solid #00B0F0;outline-offset:2px}
+.sm{height:1.9rem;padding:0 .65rem;font-size:.78rem}
+.b1{background:#0B3A8C;color:#fff}.b1:hover{background:#001E50}
+.b2{background:#fff;border-color:#B8C3D4;color:#001E50}.b2:hover{background:#F4F6FA;border-color:#0B3A8C}
+.b3{background:#0E9F6E;color:#fff}.b3:hover{background:#047857}
+.b4{background:#fff;border-color:#F3B4B4;color:#B91C1C}.b4:hover{background:#FEF2F2}
+.b5{background:#DC2626;color:#fff}.b5:hover{background:#B91C1C}
+.ic{width:1.1rem;height:1.1rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#sb{background:#001E50;border-right:1px solid #00153A}
+#nav button{display:flex;align-items:center;gap:.7rem;width:100%;padding:.6rem .85rem;border-radius:.25rem;color:#B6C6E3;font-size:.85rem;font-weight:500;text-align:left;transition:background-color .15s}
+#nav button:hover{background:#FFFFFF14;color:#fff}
+#nav button.on{background:#0B3A8C;color:#fff;font-weight:600;box-shadow:inset 3px 0 0 #00B0F0}
+.pill{display:inline-flex;align-items:center;gap:.4rem;padding:.1rem .55rem;border:1px solid;border-radius:.25rem;font-size:.68rem;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.pill:before{content:"";width:.4rem;height:.4rem;border-radius:50%;background:currentColor}
+.p-disp{background:#ECFDF5;color:#047857;border-color:#A7F3D0}
+.p-uso{background:#FFFBEB;color:#B45309;border-color:#FDE68A}
+.p-man{background:#F1F5F9;color:#475569;border-color:#CBD5E1}
+.p-new{background:#E6F6FE;color:#0369A1;border-color:#9FDCF8}
+.bd{position:absolute;top:.8rem;left:.8rem;box-shadow:0 2px 6px #001E5022}
+.vwb{background:linear-gradient(180deg,#F4F6FA,#D9E1EE)}
+.vsh{position:absolute;inset:auto 0 0;height:6rem;background:linear-gradient(transparent,#001E50EB);pointer-events:none}
+#vn{color:#fff;text-shadow:0 1px 8px #001E5099}#vn span{color:#BFD8FF!important}
+.dot{display:inline-block;flex:none;width:.8rem;height:.8rem;border:1px solid #001E5026;border-radius:50%;vertical-align:middle}
+.th{display:inline-block;flex:none;width:3rem;height:2.1rem;object-fit:cover;border-radius:.25rem;border:1px solid #001E5022;vertical-align:middle;margin-right:.6rem}
+.opt{display:flex;align-items:center;gap:.75rem;padding:.55rem .75rem;border:1px solid #D5DCE6;border-radius:.3rem;background:#fff;cursor:pointer;transition:border-color .15s,background-color .15s}
+.opt .th{margin:0}
+.opt:hover{border-color:#7FA0D4}.opt.on{border-color:#0B3A8C;background:#EAF1FD;box-shadow:inset 3px 0 0 #0B3A8C}.opt.off{background:#F4F6FA}.opt.off b{color:#64748B}.opt.off .th{opacity:.6}
+.seg{display:block;cursor:pointer}
+.seg div{padding:.55rem .4rem;border:1px solid #B8C3D4;border-radius:.3rem;background:#fff;color:#001E50;font-weight:600;text-align:center;transition:border-color .15s,background-color .15s}
+.seg small{display:block;color:#5B6B85;font-size:.7rem;font-weight:400}
+.seg:hover div{border-color:#0B3A8C}
+.seg input:checked+div{border-color:#0B3A8C;background:#0B3A8C;color:#fff}
+.seg input:checked+div small{color:#BFD8FF}
+.seg input:focus-visible+div{outline:2px solid #00B0F0;outline-offset:2px}
+.rt{width:100%;border-collapse:collapse;font-size:.84rem}
+.rt th{padding:.6rem .85rem;border-bottom:2px solid #C5D0E0;background:#E9EEF6;color:#3B4A66;font-size:.7rem;font-weight:700;text-align:left;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.rt td{padding:.55rem .85rem;border-top:1px solid #E4E9F1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rt tbody tr:first-child td{border-top:0}
+.rt tbody tr:nth-child(even){background:#F8FAFD}
+.rt tbody tr:hover{background:#EAF2FF}
+.rt .n{text-align:right}.rt .empty{padding:2.5rem 1rem;color:#5B6B85;text-align:center}
+.toast{pointer-events:auto;padding:.7rem 1rem;border:1px solid #D5DCE6;border-left:4px solid;border-radius:.3rem;background:#fff;color:#001E50;font-weight:600;box-shadow:0 10px 24px #001E5026;transition:opacity .3s;animation:tin .25s ease-out}
+.t-ok{border-left-color:#0E9F6E}.t-err{border-left-color:#DC2626}.t-info{border-left-color:#00B0F0}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}}
+#mb{border-radius:.5rem!important}
+.mh{padding:1.25rem 1.5rem}.mf{display:flex;justify-content:flex-end;gap:.5rem;padding:.75rem 1.5rem;border-top:1px solid #D5DCE6;border-radius:0 0 .5rem .5rem;background:#F4F6FA}
+.view{display:none}.view.on{display:block}
+/* login: animações e botão de ver senha */
+@keyframes lgin{from{opacity:0;transform:translateY(16px) scale(.98)}}
+@keyframes lgup{from{opacity:0;transform:translateY(-8px)}}
+@keyframes lgout{to{opacity:0;transform:scale(1.04)}}
+@keyframes lgspin{to{transform:rotate(360deg)}}
+#lg>.card{animation:lgin .55s cubic-bezier(.2,.8,.2,1)}
+#lgf .up{animation:lgup .35s ease-out}
+#lg.lgout{animation:lgout .45s ease-in forwards;pointer-events:none}
+.btn.ld{position:relative;color:transparent!important}
+.btn.ld:after{content:"";position:absolute;width:1rem;height:1rem;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:lgspin .7s linear infinite}
+.pw{position:relative}
+.pw .eye{position:absolute;top:0;right:0;display:grid;place-items:center;width:2.35rem;height:100%;border:0;background:none;color:#5B6B85;cursor:pointer;transition:color .15s}
+.pw .eye:hover{color:#001E50}
+.pw .eye:focus-visible{outline:2px solid #00B0F0;outline-offset:-2px;border-radius:.3rem}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:1023px){
+.rt thead{display:none}.rt,.rt tbody,.rt tr,.rt td{display:block;width:100%}
+.rt tr{padding:.7rem 1rem;border-top:1px solid #D5DCE6}.rt tbody tr:first-child{border-top:0}
+.rt td{display:flex;justify-content:space-between;gap:1rem;padding:.2rem 0;border:0!important;white-space:normal;text-align:right}
+.rt td:before{content:attr(data-l);flex:none;color:#5B6B85;text-align:left}
+.rt td.act{justify-content:flex-start;padding-top:.55rem}.rt td.empty{justify-content:center}.rt td.act:before,.rt td.empty:before{content:none}
+}
+</style>
+</head>
+<body class="bg-bg">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-op" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+<symbol id="i-hist" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></symbol>
+<symbol id="i-frota" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></symbol>
+<symbol id="i-equipe" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+<symbol id="i-dados" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol><symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol><symbol id="i-usuarios" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol></defs></svg>
+<div id="lg" class="fixed inset-0 z-[55] grid place-items-center overflow-auto p-4" style="background:radial-gradient(ellipse at 30% 20%,#0B3A8C,#001E50 55%,#00102E)"><canvas id="lgc" class="absolute inset-0 h-full w-full"></canvas>
+ <div class="card relative w-full max-w-sm"><div class="cb">
+  <div class="mb-5 flex items-center gap-3"><div class="grid h-10 w-10 flex-none place-items-center rounded bg-[#00B0F0] text-navy"><svg class="ic"><use href="#i-frota"/></svg></div><div><div id="lgbrand" class="font-bold leading-tight text-navy"></div><div class="text-xs text-slate-500">Controle de test drive</div></div></div>
+  <div class="mb-4 grid grid-cols-2 gap-2"><button type="button" id="tin" data-a="lgM" data-id="in" class="btn sm b1">Entrar</button><button type="button" id="tup" data-a="lgM" data-id="up" class="btn sm b2">Criar conta</button></div>
+  <form id="lgf" class="space-y-4" novalidate>
+   <div class="up hidden"><label class="lb" for="lgn">Nome</label><input id="lgn" class="inp" autocomplete="name" placeholder="Seu nome completo"></div>
+   <div><label class="lb" for="lgl">Login</label><input id="lgl" class="inp" autocomplete="username" placeholder="ex.: maria.silva"></div>
+   <div><label class="lb" for="lgp">Senha</label><div class="pw"><input id="lgp" type="password" class="inp" autocomplete="current-password" style="padding-right:2.5rem"><button type="button" id="lgeye" class="eye" aria-label="Mostrar senha" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ic hidden" viewBox="0 0 24 24"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19c-6.5 0-10-7-10-7a18.6 18.6 0 0 1 5.1-5.9M9.9 4.2A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/></svg></button></div></div>
+   <div class="up hidden"><label class="lb" for="lgs">Setor</label><select id="lgs" class="inp"><option value="">Selecione o setor</option><option>Vendas</option><option>Financeiro</option><option>Operacional</option></select><p class="mt-1 text-xs text-slate-500">Novas contas entram como Vendedor. Um administrador pode alterar o perfil depois.</p></div>
+   <p id="lge" role="alert" class="min-h-[1.25rem] text-sm font-semibold text-red-600"></p>
+   <button id="lgb" type="submit" class="btn b1 w-full">Entrar</button>
+  </form></div></div></div>
+<div id="ov" class="fixed inset-0 z-30 hidden bg-navy/50 md:hidden" data-a="menu"></div>
+<aside id="sb" class="fixed inset-y-0 left-0 z-40 flex w-60 -translate-x-full flex-col bg-navy transition-transform md:translate-x-0">
+ <div class="flex h-16 items-center gap-3 border-b border-white/10 px-5"><div class="grid h-9 w-9 flex-none place-items-center rounded bg-[#00B0F0] text-navy"><svg class="ic"><use href="#i-frota"/></svg></div><div class="min-w-0"><div id="brand" class="truncate font-semibold leading-tight text-white"></div><div class="text-xs text-slate-400">Controle de test drive</div></div></div>
+ <div class="px-5 pb-1 pt-5 text-[.68rem] font-bold uppercase tracking-widest text-slate-400">Módulos</div>
+ <nav id="nav" class="flex-1 space-y-1 p-3"></nav>
+ <div class="border-t border-white/10 px-5 py-4 text-xs text-slate-400">Dados sincronizados no Firebase<br><span id="lb2"></span></div>
+</aside>
+<header id="hd" class="sticky top-0 z-20 flex h-14 items-center gap-3 px-4"><button data-a="menu" aria-label="Abrir menu" class="md:hidden"><svg class="ic"><use href="#i-menu"/></svg></button><span class="hidden text-slate-500 md:inline">Controle de Test Drive</span><span class="hidden text-slate-400 md:inline">/</span><b id="pt" class="font-semibold"></b><span class="ml-auto flex items-center gap-3"><span id="who" class="hidden text-xs font-semibold md:inline"></span><button data-a="logout" class="btn b2 sm">Sair</button></span></header>
+<div id="ts" class="pointer-events-none fixed left-4 right-4 top-4 z-[60] space-y-2 sm:left-auto sm:w-96"></div>
+<div id="md" class="fixed inset-0 z-50 hidden items-center justify-center bg-navy/50 p-4 backdrop-blur-sm"><div id="mb" class="w-full max-w-md rounded-xl bg-white shadow-2xl"></div></div>
+<main class="md:ml-60"><div class="mx-auto max-w-[1400px] p-4 md:p-6">
+
+<section id="v-op" class="view">
+ <div class="mb-6"><p id="hello" class="mb-1 text-sm font-semibold text-volt"></p><h1>Painel & Registro</h1><p class="sub">Registre saídas e chegadas e acompanhe os veículos em uso.</p></div>
+ <div class="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+  <div class="min-w-0 space-y-6">
+   <div id="slotO"><div id="vwr" class="card relative overflow-hidden">
+    <div id="vw" class="vwb grid h-[16rem] place-items-center overflow-hidden md:h-[24rem]"><img id="vimg" alt="Foto do veículo" class="hidden h-full w-full object-cover"><svg id="fb" viewBox="0 0 400 160" class="w-full max-w-md"><path id="fbp" fill="#1B4F9C" d="M30 112L40 82L92 72L132 36H262L312 72L366 82L376 112Z"/><circle cx="106" cy="116" r="24" fill="#001E50"/><circle cx="296" cy="116" r="24" fill="#001E50"/></svg></div><div class="vsh"></div>
+    <span id="bd" class="bd pill"></span>
+    <div class="absolute inset-x-4 bottom-3 flex items-end justify-between gap-3"><div id="vn" class="text-lg font-bold"></div></div>
+   </div></div>
+   <div class="card"><div class="ch"><h2>Registro de saída</h2></div><div class="cb space-y-5">
+    <div><span class="lb">Veículo</span><div id="vcs" class="grid gap-2 sm:grid-cols-2"></div></div>
+    <div class="grid gap-4 sm:grid-cols-2">
+     <div id="fvw"><label class="lb" for="fv">Vendedor</label><select id="fv" class="inp"></select></div>
+     <div><label class="lb" for="fk">KM atual</label><input id="fk" class="inp" readonly placeholder="Automática"></div>
+     <div><label class="lb" for="fd">Data de saída</label><input id="fd" type="date" class="inp"></div>
+     <div><label class="lb" for="fh">Hora de saída</label><input id="fh" type="time" class="inp"></div>
+    </div>
+    <div class="-mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500"><span id="fhint"></span><button type="button" id="fnow" data-a="now" class="hidden font-semibold text-volt hover:underline">Voltar para agora</button></div>
+    <div><span class="lb">Finalidade / local</span><div id="mt" class="grid grid-cols-3 gap-2"></div><input id="ot" class="inp mt-2 hidden" placeholder="Descreva o motivo ou destino (obrigatório)"></div>
+    <button data-a="out" class="btn b1 w-full">Registrar saída</button>
+   </div></div>
+  </div>
+  <div class="min-w-0 space-y-6">
+   <div id="kp" class="grid grid-cols-3 gap-3"></div>
+   <div class="card"><div class="ch"><h2>Saídas em andamento</h2><span id="cn" class="pill p-uso"></span></div><div id="em"></div></div>
+  </div>
+ </div>
+</section>
+
+<section id="v-hist" class="view">
+ <div class="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h1>Histórico & Relatórios</h1><p class="sub">Test drives concluídos, com filtros e exportação em PDF.</p></div><button data-a="pdf" class="btn b1"><svg class="ic"><use href="#i-dl"/></svg>Gerar relatório PDF</button></div>
+ <div id="fl" class="card cb mb-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr_1.4fr_auto]">
+  <div><label class="lb" for="hd1">Data inicial</label><input id="hd1" type="date" class="inp"></div>
+  <div><label class="lb" for="hd2">Data final</label><input id="hd2" type="date" class="inp"></div>
+  <div><label class="lb" for="hv">Veículo</label><select id="hv" class="inp"></select></div>
+  <div><label class="lb" for="hs">Vendedor</label><select id="hs" class="inp"></select></div>
+  <button data-a="clf" class="btn b2">Limpar filtros</button>
+ </div>
+ <div id="hk" class="mb-4 grid grid-cols-3 gap-3"></div>
+ <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="rt"><thead><tr><th>Data</th><th>Veículo</th><th>Vendedor</th><th>Motivo / local</th><th>Saída</th><th>Chegada</th><th class="n">KM saída</th><th class="n">KM chegada</th><th class="n">Rodado</th><th class="n">Duração</th><th></th></tr></thead><tbody id="th"></tbody></table></div></div>
+</section>
+
+<section id="v-frota" class="view">
+ <div class="mb-6"><h1>Gestão de Frota</h1><p class="sub">Cadastre os carros de test drive. Envie uma foto de cada carro: ela aparece no painel de registro.</p></div>
+ <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+  <div class="min-w-0 space-y-6"><div id="slotF"></div>
+   <div class="card"><div class="ch"><h2 id="vt">Novo veículo</h2></div><div class="cb space-y-4"><input type="hidden" id="vi">
+    <div><label class="lb" for="vm">Modelo</label><input id="vm" class="inp" placeholder="Ex.: T-Cross Highline"></div>
+    <div class="grid grid-cols-2 gap-4">
+     <div><label class="lb" for="vp">Placa</label><input id="vp" class="inp uppercase" maxlength="8" placeholder="ABC1D23"></div>
+     <div><label class="lb" for="vk">KM inicial / atual</label><input id="vk" type="number" min="0" class="inp"></div>
+     <div><label class="lb" for="vcor">Cor</label><input id="vcor" type="color" value="#2563eb" class="inp"></div>
+     <div><label class="lb" for="vs">Status</label><select id="vs" class="inp"><option value="1">Ativo</option><option value="0">Manutenção</option></select></div>
+    </div>
+    <div><span class="lb">Foto do veículo</span><div class="flex gap-2"><label class="btn b2 flex-1 cursor-pointer"><svg class="ic"><use href="#i-img"/></svg>Escolher foto<input id="vf" type="file" accept="image/*" class="sr-only"></label><button type="button" data-a="rmF" class="btn b4">Remover</button></div></div>
+    <div class="flex gap-2"><button id="vb" data-a="svV" class="btn b1 flex-1">Cadastrar</button><button data-a="ccV" class="btn b2">Limpar</button></div>
+   </div></div></div>
+  <div class="card min-w-0 overflow-hidden"><div class="ch"><h2>Veículos cadastrados</h2></div><div class="overflow-x-auto"><table class="rt"><thead><tr><th>Veículo</th><th>Placa</th><th>Cor</th><th class="n">KM</th><th>Status</th><th></th></tr></thead><tbody id="tv"></tbody></table></div></div>
+ </div>
+</section>
+
+<section id="v-equipe" class="view">
+ <div class="mb-6"><h1>Equipe</h1><p class="sub">Consultores de vendas habilitados a fazer test drive.</p></div>
+ <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+  <div class="card"><div class="ch"><h2 id="tt">Novo vendedor</h2></div><div class="cb space-y-4"><input type="hidden" id="ti">
+   <div><label class="lb" for="tn">Nome completo</label><input id="tn" class="inp"></div>
+   <div><label class="lb" for="tm">Matrícula / código</label><input id="tm" class="inp"></div>
+   <div><label class="lb" for="tc">Cargo / equipe</label><input id="tc" class="inp"></div>
+   <div class="flex gap-2"><button id="tb" data-a="svT" class="btn b1 flex-1">Cadastrar</button><button data-a="ccT" class="btn b2">Limpar</button></div>
+  </div></div>
+  <div class="card min-w-0 overflow-hidden"><div class="ch"><h2>Vendedores cadastrados</h2></div><div class="overflow-x-auto"><table class="rt"><thead><tr><th>Nome</th><th>Matrícula</th><th>Cargo / equipe</th><th>Status</th><th></th></tr></thead><tbody id="tl"></tbody></table></div></div>
+ </div>
+</section>
+
+<section id="v-usuarios" class="view">
+ <div class="mb-6"><h1>Usuários & Acessos</h1><p class="sub">Contas criadas na tela de login. Somente o Master define quem é Admin Operacional ou Gerência.</p></div>
+ <div class="card"><div class="overflow-x-auto"><table class="rt"><thead><tr><th>Nome</th><th>Login</th><th>Setor</th><th>Perfil</th><th></th></tr></thead><tbody id="ul"></tbody></table></div></div>
+</section>
+<section id="v-dados" class="view">
+ <div class="mb-6"><h1>Dados & Backup</h1><p class="sub">Os dados ficam no Firebase (nuvem). Salve um backup para guardar uma cópia.</p></div>
+ <div class="grid gap-6 lg:grid-cols-2">
+  <div class="card"><div class="ch"><h2>Backup e restauração</h2></div><div class="cb space-y-3"><p>O arquivo inclui veículos, fotos, equipe e histórico. Para trocar de PC, exporte aqui e importe no outro computador.</p><button data-a="exJ" class="btn b1 w-full"><svg class="ic"><use href="#i-dl"/></svg>Exportar backup (.json)</button><label class="btn b2 w-full cursor-pointer"><svg class="ic"><use href="#i-up"/></svg>Importar backup<input id="im" type="file" accept=".json,application/json" class="sr-only"></label></div></div>
+  <div class="card"><div class="ch"><h2>Limpeza</h2></div><div class="cb space-y-3"><p>Remova os registros de exemplo (T-Cross, Nivus, Polo GTS, Taos, Ana, Carlos e Marina) ou apague tudo para começar do zero. Dica: exporte um backup antes.</p><button data-a="rmD" class="btn b2 w-full">Remover dados de exemplo</button><button data-a="rmA" class="btn b4 w-full">Apagar todos os dados</button></div></div>
+ </div>
+</section>
+</div></main>
+<script>
+/* =====================================================================
+   CONFIGURAÇÃO DO FIREBASE  (EDITE AQUI)
+   ---------------------------------------------------------------------
+   COMO CONECTAR:
+   1) Acesse https://console.firebase.google.com e clique em "Adicionar projeto".
+   2) Em "Visão geral do projeto" clique no ícone </> (Web), registre o app
+      e copie o objeto firebaseConfig exibido. Cole os valores abaixo.
+   3) No menu "Criação > Firestore Database" clique em "Criar banco de dados"
+      (escolha uma região, ex.: southamerica-east1 / São Paulo).
+   4) Aba "Regras" do Firestore: para começar a testar, use
+        rules_version = '2';
+        service cloud.firestore { match /databases/{d}/documents {
+          match /{document=**} { allow read, write: if true; } } }
+      ATENÇÃO: isso deixa o banco aberto. O login deste sistema é feito no
+      próprio navegador; para uso real, restrinja as regras (ex.: Firebase
+      Authentication) e mantenha o link do sistema privado.
+   5) Salve e abra este arquivo. Coleções criadas automaticamente:
+      users, veh, vend, and, hist, meta.
+   6) Primeiro acesso: entre com  admin / kolinadmin  (usuário master).
+   ===================================================================== */
+  const firebaseConfig = {
+    apiKey: "AIzaSyD3OwDX7zGtX_DecjfsKq-oMUG6scw0dek",
+    authDomain: "kolinablu.firebaseapp.com",
+    projectId: "kolinablu",
+    storageBucket: "kolinablu.firebasestorage.app",
+    messagingSenderId: "553704074023",
+    appId: "1:553704074023:web:3edf08906b673bee56d702",
+    measurementId: "G-NDCL0NQB0B"
+  };
+const EMPRESA='Kolina Blu Motors';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],K='tdfrota_v1',
+pad=n=>String(n).padStart(2,'0'),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+hm=d=>pad(d.getHours())+':'+pad(d.getMinutes()),dmy=d=>pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear(),ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),
+dur=m=>m>=60?Math.floor(m/60)+'h '+pad(m%60)+'min':m+' min',nk=n=>Number(n).toLocaleString('pt-BR'),
+esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
+at=t=>{const[h,m]=t.split(':'),d=new Date();d.setHours(+h,+m,0,0);return d};
+const ST={disp:['Disponível','p-disp'],uso:['Em test drive','p-uso'],man:['Manutenção','p-man']},TT={op:'Painel & Registro',hist:'Histórico & Relatórios',frota:'Gestão de Frota',equipe:'Equipe',dados:'Dados & Backup',usuarios:'Usuários & Acessos'};
+
+const DEMO=new Set(['v1','v2','v3','v4','s1','s2','s3']);
+function seed(){
+ const veh=[['v1','T-Cross Highline','ABC1D23','#1E40AF',12408,1],['v2','Nivus Highline','BRA2E19','#94A3B8',8841,1],['v3','Polo GTS','QWE4F56','#B91C1C',15322,1],['v4','Taos Comfortline','RIO7G89','#111827',5210,0]].map(([id,modelo,placa,cor,km,a])=>({id,modelo,placa,cor,km,ativo:!!a}));
+ const vend=[['s1','Ana Souza','V001','Consultora sênior'],['s2','Carlos Lima','V002','Consultor de vendas'],['s3','Marina Alves','V003','Equipe digital']].map(([id,nome,mat,cargo])=>({id,nome,mat,cargo,ativo:true}));
+ const hist=[[1,9,30,40,0,0,'Best Drive',12380,28],[1,14,10,75,1,1,'Visita',8800,41],[0,8,5,35,2,2,'Best Drive',15300,22]].map(([dd,h,m,mi,vi,si,mot,k0,r])=>{const a=new Date();a.setDate(a.getDate()-dd);a.setHours(h,m,0,0);return{id:uid(),vid:veh[vi].id,veiculo:veh[vi].modelo,placa:veh[vi].placa,vendedor:vend[si].nome,motivo:mot,saida:a.toISOString(),chegada:new Date(+a+mi*6e4).toISOString(),kmS:k0,kmC:k0+r,rod:r,min:mi}}).sort((a,b)=>b.saida.localeCompare(a.saida));
+ return{veh,vend,and:[],hist}}
+/* ---------- Firestore: persistência de S (veh, vend, and, hist) ---------- */
+let ME=null,lgMode='in',UL=[],unsub=null,bgOn=true;
+const isAdm=()=>!!ME&&ME.perfil!='vendedor',ok=v=>isAdm()||v=='op';
+let S={veh:[],vend:[],and:[],hist:[]},db=null,loaded=false,booted=null,wq=Promise.resolve();
+const COLS=['veh','vend','and','hist'],FBM={veh:{},vend:{},and:{},hist:{}},
+js=o=>JSON.stringify(o,(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((r,x)=>(r[x]=v[x],r),{}):v);
+if(!Object.values(firebaseConfig).some(v=>String(v).startsWith('COLE_'))&&window.firebase){try{firebase.initializeApp(firebaseConfig);db=firebase.firestore()}catch(e){console.error(e)}}
+async function syncOut(){if(!db||!loaded)return;const b=[],ts=Date.now();
+ COLS.forEach(c=>{const arr=S[c],cur={};arr.forEach((x,i)=>{if(!x._t)x._t=c=='hist'?ts-i:ts+i;if(!x.id)x.id=uid();cur[String(x.id)]=x});
+  Object.keys(cur).forEach(id=>{const j=js(cur[id]);if(FBM[c][id]!==j){b.push(['s',c,id,JSON.parse(JSON.stringify(cur[id]))]);FBM[c][id]=j}});
+  Object.keys(FBM[c]).forEach(id=>{if(!cur[id]){b.push(['d',c,id]);delete FBM[c][id]}})});
+ for(let i=0;i<b.length;i+=400){const w=db.batch();b.slice(i,i+400).forEach(([t,c,id,d])=>t=='s'?w.set(db.collection(c).doc(id),d):w.delete(db.collection(c).doc(id)));await w.commit()}}
+const save=()=>{wq=wq.then(syncOut).catch(e=>{console.error(e);COLS.forEach(c=>FBM[c]={});toast('Não foi possível salvar no Firebase. Verifique a conexão e as regras do Firestore','err')})};
+function listen(){return new Promise(res=>{let n=0;const fl={};const fin=c=>{if(!fl[c]){fl[c]=1;if(++n==4)res()}};
+ COLS.forEach(c=>db.collection(c).onSnapshot(sn=>{const m={};sn.docs.forEach(d=>m[d.id]=js(d.data()));const ids=Object.keys(m);
+  if(!(ids.length==Object.keys(FBM[c]).length&&ids.every(k=>FBM[c][k]===m[k]))){FBM[c]=m;S[c]=sn.docs.map(d=>d.data()).sort((a,b)=>c=='hist'?(b._t||0)-(a._t||0):(a._t||0)-(b._t||0));if(loaded)R()}
+  fin(c)},e=>{console.error(e);toast('Erro ao ler o Firebase: '+e.code,'err');fin(c)}))})}
+const boot=()=>booted||(booted=(async()=>{await listen();loaded=true;const mr=db.collection('meta').doc('init');
+ if(!(await mr.get()).exists){if(COLS.every(c=>!S[c].length))S=seed();await syncOut();await mr.set({em:Date.now()})}})().catch(e=>{booted=null;throw e}));
+const gv=id=>S.veh.find(v=>v.id===id),gs=id=>S.vend.find(v=>v.id===id),sn=id=>(gs(id)||{nome:'-'}).nome,emUso=id=>S.and.some(a=>a.vid===id),st=v=>emUso(v.id)?'uso':v.ativo?'disp':'man';
+let sel=null,prev=null,view='op',cur=null,pend=null;const T={};
+
+function toast(m,t='ok'){const d=document.createElement('div');d.className='toast t-'+t;d.textContent=m;$('#ts').appendChild(d);setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),300)},3600)}
+const bad=(el,m)=>{el.classList.add('bad');el.focus();toast(m,'err')};
+document.addEventListener('input',e=>e.target.classList.remove('bad'));
+const md=h=>{$('#mb').innerHTML=h;$('#md').classList.replace('hidden','flex')},cm=()=>$('#md').classList.replace('flex','hidden');
+const ask=(m,f,t='Confirmar exclusão',b='Excluir',c='b5')=>{pend=f;md(`<div class="mh"><h3 class="text-base font-semibold text-navy">${t}</h3><p class="mt-1 text-slate-600">${esc(m)}</p></div><div class="mf"><button data-a="cm" class="btn b2">Cancelar</button><button data-a="yes" class="btn ${c}">${b}</button></div>`)};
+function fill(el,o,ph){const c=el.value;el.innerHTML=(ph!=null?`<option value="">${ph}</option>`:'')+o.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');el.value=c;if(el.selectedIndex<0)el.selectedIndex=0}
+
+/* ---------- Foto ---------- */
+let fotoCur='';
+const showPic=(f,c)=>{const i=$('#vimg');i.classList.toggle('hidden',!f);$('#fb').classList.toggle('hidden',!!f);if(f)i.src=f;$('#fbp').setAttribute('fill',c||'#1B4F9C')},
+thm=v=>v.foto?`<img class="th" alt="" src="${v.foto}">`:`<span class="th" style="background:${esc(v.cor)}"></span>`;
+const badge=(t,c)=>{const b=$('#bd');b.textContent=t;b.className='bd pill '+c};
+function look(id){const v=gv(id);if(!v)return;prev=id;showPic(v.foto,v.cor);const s=ST[st(v)];badge(s[0].toUpperCase(),s[1]);$('#vn').innerHTML=esc(v.modelo)+' <span class="font-normal">'+esc(v.placa)+'</span>'}
+function fmPrev(){showPic(fotoCur,$('#vcor').value);const v=gv($('#vi').value);badge(v?ST[st(v)][0].toUpperCase():'PRÉ-VISUALIZAÇÃO',v?ST[st(v)][1]:'p-new');$('#vn').textContent=$('#vm').value||'Novo veículo'}
+const mv=s=>$(s).appendChild($('#vwr')),atd=(d,t)=>new Date(d+'T'+t+':00');
+let man=false,manA=false;
+const tickNow=()=>{if(view!='op')return;const n=new Date(),d=ymd(n),t=hm(n);
+ if(!man){if($('#fd').value!=d)$('#fd').value=d;if($('#fh').value!=t)$('#fh').value=t}
+ const e=$('#mh');if(e&&!manA){if(e.value!=t)e.value=t;$('#mdt').value=d}
+ $('#fnow').classList.toggle('hidden',!man);$('#fhint').textContent=man?'Data e hora definidas manualmente.':'Data e hora acompanham o relógio. Para lançar um registro antigo, altere os campos.'},
+setNow=()=>{man=false;tickNow()};
+
+/* ---------- Renderização ---------- */
+function rV(){
+ $('#vcs').innerHTML=S.veh.map(v=>{const s=st(v);return`<button type="button" data-a="pick" data-id="${v.id}" class="opt${sel==v.id?' on':''}${s=='disp'?'':' off'}">${thm(v)}<span class="min-w-0 flex-1 text-left"><b class="block truncate text-navy">${esc(v.modelo)}</b><span class="text-xs text-slate-500">${esc(v.placa)}</span></span><span class="pill ${ST[s][1]}">${ST[s][0]}</span></button>`}).join('')||'<p class="text-slate-500">Nenhum veículo cadastrado. Cadastre o primeiro em Gestão de Frota.</p>';
+ $('#fk').value=sel?nk(gv(sel).km)+' km':''}
+function rE(){
+ $('#cn').textContent=S.and.length+' em uso';
+ $('#em').innerHTML=S.and.map(a=>{const v=gv(a.vid)||{modelo:'?',placa:''},s=new Date(a.saida),m=Math.max(0,Math.round((Date.now()-s)/6e4));return`<div class="flex flex-col gap-3 border-b border-line px-4 py-3.5 last:border-0 sm:flex-row sm:items-center sm:justify-between"><div class="min-w-0"><button data-a="look" data-id="${a.vid}" class="block text-left font-semibold text-navy hover:text-volt">${esc(v.modelo)} <span class="font-normal text-slate-400">${esc(v.placa)}</span></button><div class="text-slate-600">${esc(a.vn||sn(a.sid))}, ${esc(a.motivo)}</div><div class="text-xs text-slate-500">Saída ${ymd(s)==ymd(new Date())?'':'em '+dmy(s)+' '}às ${hm(s)}, KM ${nk(a.km)}, há ${dur(m)}</div></div><button data-a="arr" data-id="${a.id}" class="btn b3 sm">Registrar chegada</button></div>`}).join('')||'<p class="px-4 py-10 text-center text-slate-500">Nenhum veículo em test drive agora. Escolha um veículo e registre a saída.</p>';
+ const c={disp:0,uso:0,man:0};S.veh.forEach(v=>c[st(v)]++);const hoje=S.hist.filter(h=>ymd(new Date(h.saida))==ymd(new Date())).length+S.and.length;
+ $('#kp').innerHTML=[['Disponíveis',c.disp,'bg-emer'],['Em test drive',c.uso,'bg-amber-500'],['Test drives hoje',hoje,'bg-volt']].map(([t,n,k])=>`<div class="card kpi"><div class="flex items-center gap-2 text-xs text-slate-500"><span class="h-2 w-2 rounded-full ${k}"></span>${t}</div><div class="mt-1 text-2xl font-semibold text-navy">${n}</div></div>`).join('')}
+const fH=()=>{const d1=$('#hd1').value,d2=$('#hd2').value,v=$('#hv').value,s=$('#hs').value;return S.hist.filter(h=>{const d=ymd(new Date(h.saida));return(!d1||d>=d1)&&(!d2||d<=d2)&&(!v||h.placa===v)&&(!s||h.vendedor===s)})};
+function rH(){const H=S.hist;
+ fill($('#hv'),[...new Map(H.map(h=>[h.placa,h.veiculo+', '+h.placa]))],'Todos os veículos');
+ fill($('#hs'),[...new Set(H.map(h=>h.vendedor))].map(n=>[n,n]),'Todos os vendedores');
+ const L=fH(),t=L.reduce((s,h)=>s+h.rod,0);
+ $('#hk').innerHTML=[['Test drives',L.length],['KM total rodada',nk(t)+' km'],['Tempo médio',L.length?dur(Math.round(L.reduce((s,h)=>s+h.min,0)/L.length)):'-']].map(([a,b])=>`<div class="card kpi"><div class="text-xs text-slate-500">${a}</div><div class="mt-1 text-xl font-semibold text-navy">${b}</div></div>`).join('');
+ $('#th').innerHTML=L.map(h=>{const s=new Date(h.saida);return`<tr><td data-l="Data">${dmy(s)}</td><td data-l="Veículo"><b class="text-navy">${esc(h.veiculo)}</b> <span class="text-slate-400">${esc(h.placa)}</span></td><td data-l="Vendedor">${esc(h.vendedor)}</td><td data-l="Motivo">${esc(h.motivo)}</td><td data-l="Saída">${hm(s)}</td><td data-l="Chegada">${hm(new Date(h.chegada))}</td><td class="n" data-l="KM saída">${nk(h.kmS)}</td><td class="n" data-l="KM chegada">${nk(h.kmC)}</td><td class="n font-semibold text-navy" data-l="Rodado">${nk(h.rod)} km</td><td class="n" data-l="Duração">${dur(h.min)}</td><td class="act n"><button data-a="dlH" data-id="${h.id}" class="btn b4 sm">Excluir</button></td></tr>`}).join('')||'<tr><td colspan="11" class="empty">Nenhum registro encontrado para os filtros.</td></tr>'}
+function rF(){$('#tv').innerHTML=S.veh.map(v=>{const s=st(v);return`<tr><td data-l="Veículo">${thm(v)}<b class="text-navy">${esc(v.modelo)}</b></td><td data-l="Placa">${esc(v.placa)}</td><td data-l="Cor"><span class="dot" style="background:${esc(v.cor)}"></span> <span class="text-slate-500">${esc(v.cor)}</span></td><td class="n" data-l="KM">${nk(v.km)} km</td><td data-l="Status"><span class="pill ${ST[s][1]}">${ST[s][0]}</span></td><td class="act n"><span class="inline-flex flex-wrap gap-2"><button data-a="edV" data-id="${v.id}" class="btn b2 sm">Editar</button><button data-a="dlV" data-id="${v.id}" class="btn b4 sm">Excluir</button></span></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">Nenhum veículo cadastrado.</td></tr>'}
+function rT(){$('#tl').innerHTML=S.vend.map(s=>`<tr><td data-l="Nome"><b class="text-navy">${esc(s.nome)}</b></td><td data-l="Matrícula">${esc(s.mat)}</td><td data-l="Cargo / equipe">${esc(s.cargo||'-')}</td><td data-l="Status"><span class="pill ${s.ativo?'p-disp':'p-man'}">${s.ativo?'Ativo':'Inativo'}</span></td><td class="act n"><span class="inline-flex flex-wrap gap-2"><button data-a="edT" data-id="${s.id}" class="btn b2 sm">Editar</button><button data-a="tgT" data-id="${s.id}" class="btn b2 sm">${s.ativo?'Inativar':'Ativar'}</button><button data-a="dlT" data-id="${s.id}" class="btn b4 sm">Excluir</button></span></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Nenhum vendedor cadastrado.</td></tr>'}
+function R(){if(sel&&(!gv(sel)||st(gv(sel))!='disp'))sel=null;rV();rE();rF();rT();rH();
+ fill($('#fv'),S.vend.filter(s=>s.ativo).map(s=>[s.id,s.nome]),'Selecione o vendedor');
+ if(view=='op')look(prev&&gv(prev)?prev:(sel||(S.veh[0]||{}).id))}
+function show(v){if(!ok(v))v='op';view=v;$$('.view').forEach(e=>e.classList.toggle('on',e.id=='v-'+v));
+ $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id==v));$('#pt').textContent=TT[v];
+ $('#sb').classList.add('-translate-x-full');$('#ov').classList.add('hidden');
+ if(v=='frota'){mv('#slotF');fmPrev()}
+ if(v=='op'){mv('#slotO');look(prev&&gv(prev)?prev:(sel||(S.veh[0]||{}).id));tickNow()}
+ if(v=='hist')rH();scrollTo(0,0)}
+
+/* ---------- Ações ---------- */
+const A={
+ menu(){$('#sb').classList.toggle('-translate-x-full');$('#ov').classList.toggle('hidden')},
+ nav:id=>show(id),look,cm,
+ pick(id){look(id);const v=gv(id),s=st(v);if(s=='disp')sel=id;else{if(sel==id)sel=null;toast(v.modelo+(s=='uso'?' está em test drive':' está em manutenção')+' e não pode ser selecionado','info')}rV()},
+ out(){const mst=ME&&ME.perfil=='master',v=gv(sel),s=mst?$('#fv').value:'u:'+ME.login,m=document.querySelector('[name=mt]:checked'),t=$('#fh').value,o=$('#ot').value.trim();
+  if(!v)return toast('Selecione um veículo disponível','err');
+  if(!s)return bad($('#fv'),'Selecione o vendedor');
+  if(!$('#fd').value)return bad($('#fd'),'Informe a data de saída');if(!t)return bad($('#fh'),'Informe a hora de saída');const sd=atd($('#fd').value,t);if(sd>Date.now()+6e4)return bad($('#fd'),'A saída não pode estar no futuro');
+  if(!m)return toast('Escolha a finalidade do test drive','err');
+  if(m.value=='Outros'&&!o)return bad($('#ot'),'Descreva o motivo ou destino');
+  if(emUso(v.id)||!v.ativo)return toast('Veículo indisponível','err');
+  S.and.push({id:uid(),vid:v.id,sid:s,...(mst?{}:{vn:ME.nome}),saida:sd.toISOString(),km:v.km,motivo:m.value=='Outros'?o:m.value});
+  save();sel=null;$('#ot').value='';$('#ot').classList.add('hidden');$$('[name=mt]').forEach(r=>r.checked=false);$('#fv').value='';setNow();R();toast('Saída registrada: '+v.modelo)},
+ arr(id){const a=S.and.find(x=>x.id==id),v=gv(a.vid)||{};cur=id;manA=false;
+  md(`<div class="mh"><h3 class="text-base font-semibold text-navy">Registrar chegada</h3><p class="mb-4 mt-1 text-slate-500">${esc(v.modelo||'')} ${esc(v.placa||'')}, saída em ${dmy(new Date(a.saida))} às ${hm(new Date(a.saida))}, KM ${nk(a.km)}</p><div class="grid gap-3 sm:grid-cols-2"><div class="sm:col-span-2"><label class="lb" for="mk">KM de chegada</label><input id="mk" type="number" min="${a.km}" class="inp" placeholder="Mínimo ${a.km}"></div><div><label class="lb" for="mdt">Data de chegada</label><input id="mdt" type="date" class="inp" value="${ymd(new Date())}" min="${ymd(new Date(a.saida))}"></div><div><label class="lb" for="mh">Hora de chegada</label><input id="mh" type="time" class="inp" value="${hm(new Date())}"></div></div></div><div class="mf"><button data-a="cm" class="btn b2">Cancelar</button><button data-a="fin" class="btn b3">Confirmar chegada</button></div>`);setTimeout(()=>$('#mk').focus(),50)},
+ fin(){const a=S.and.find(x=>x.id==cur);if(!a)return cm();const k=$('#mk'),h=$('#mh'),kc=Number(k.value);
+  if(k.value===''||!Number.isInteger(kc))return bad(k,'Informe a KM de chegada (número inteiro)');
+  if(kc<a.km)return bad(k,'A KM de chegada não pode ser menor que a de saída ('+nk(a.km)+')');
+  if(!$('#mdt').value)return bad($('#mdt'),'Informe a data de chegada');if(!h.value)return bad(h,'Informe a hora de chegada');
+  const b=atd($('#mdt').value,h.value),s=new Date(a.saida);if(b>Date.now()+6e4)return bad($('#mdt'),'A chegada não pode estar no futuro');if(b<s)return bad(h,'A data e hora de chegada são anteriores à saída');
+  const v=gv(a.vid),min=Math.round((b-s)/6e4),rod=kc-a.km;
+  S.hist.unshift({id:uid(),vid:a.vid,veiculo:v?v.modelo:'?',placa:v?v.placa:'?',vendedor:a.vn||sn(a.sid),motivo:a.motivo,saida:a.saida,chegada:b.toISOString(),kmS:a.km,kmC:kc,rod,min});
+  if(v)v.km=kc;S.and=S.and.filter(x=>x!==a);save();cm();R();toast(`Chegada registrada: ${nk(rod)} km em ${dur(min)}`)},
+ yes(){const f=pend;pend=null;cm();f&&f()},
+ svV(){const m=$('#vm').value.trim(),p=$('#vp').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''),k=$('#vk').value,id=$('#vi').value,ativo=$('#vs').value=='1';
+  if(m.length<2)return bad($('#vm'),'Informe o modelo do veículo');
+  if(!/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(p))return bad($('#vp'),'Placa inválida. Exemplo: ABC1D23');
+  if(S.veh.some(v=>v.placa===p&&v.id!==id))return bad($('#vp'),'Esta placa já está cadastrada');
+  if(k===''||Number(k)<0)return bad($('#vk'),'Informe a KM (0 ou mais)');
+  if(id&&emUso(id)&&!ativo)return bad($('#vs'),'Registre a chegada antes de enviar o veículo para manutenção');
+  const o={modelo:m,placa:p,cor:$('#vcor').value,foto:fotoCur,km:Math.round(Number(k)),ativo};
+  if(id)Object.assign(gv(id),o);else S.veh.push({id:uid(),...o});
+  save();A.ccV();R();toast(id?'Veículo atualizado':'Veículo cadastrado')},
+ ccV(){['#vi','#vm','#vp','#vk'].forEach(s=>$(s).value='');$('#vcor').value='#2563eb';$('#vs').value='1';fotoCur='';$('#vf').value='';$('#vt').textContent='Novo veículo';$('#vb').textContent='Cadastrar';fmPrev()},
+ edV(id){const v=gv(id);$('#vi').value=id;$('#vm').value=v.modelo;$('#vp').value=v.placa;$('#vk').value=v.km;$('#vcor').value=v.cor;fotoCur=v.foto||'';$('#vs').value=v.ativo?'1':'0';$('#vt').textContent='Editar veículo';$('#vb').textContent='Salvar alterações';fmPrev();scrollTo({top:0,behavior:'smooth'})},
+ dlV(id){const v=gv(id);if(emUso(id))return toast('Veículo em test drive. Registre a chegada antes de excluir','err');
+  ask(`Excluir ${v.modelo} (${v.placa})? O histórico será mantido.`,()=>{S.veh=S.veh.filter(x=>x.id!=id);if($('#vi').value==id)A.ccV();save();R();toast('Veículo excluído')})},
+ svT(){const n=$('#tn').value.trim(),m=$('#tm').value.trim(),c=$('#tc').value.trim(),id=$('#ti').value;
+  if(n.length<3)return bad($('#tn'),'Informe o nome completo');
+  if(!m)return bad($('#tm'),'Informe a matrícula ou código');
+  if(S.vend.some(s=>s.mat.toLowerCase()==m.toLowerCase()&&s.id!=id))return bad($('#tm'),'Esta matrícula já está cadastrada');
+  if(id)Object.assign(gs(id),{nome:n,mat:m,cargo:c});else S.vend.push({id:uid(),nome:n,mat:m,cargo:c,ativo:true});
+  save();A.ccT();R();toast(id?'Vendedor atualizado':'Vendedor cadastrado')},
+ ccT(){['#ti','#tn','#tm','#tc'].forEach(s=>$(s).value='');$('#tt').textContent='Novo vendedor';$('#tb').textContent='Cadastrar'},
+ edT(id){const s=gs(id);$('#ti').value=id;$('#tn').value=s.nome;$('#tm').value=s.mat;$('#tc').value=s.cargo||'';$('#tt').textContent='Editar vendedor';$('#tb').textContent='Salvar alterações';scrollTo({top:0,behavior:'smooth'})},
+ tgT(id){const s=gs(id);s.ativo=!s.ativo;save();R();toast(s.nome+(s.ativo?' ativado':' inativado'),'info')},
+ dlT(id){const s=gs(id);if(S.and.some(a=>a.sid==id))return toast('Este vendedor tem um test drive em andamento','err');
+  ask(`Excluir ${s.nome}? O histórico será mantido.`,()=>{S.vend=S.vend.filter(x=>x.id!=id);if($('#ti').value==id)A.ccT();save();R();toast('Vendedor excluído')})},
+ now(){setNow()},
+ logout(){sessionStorage.removeItem('tdfrota_user');location.reload()},
+ dlU(id){ask('Excluir o usuário '+id+'? Ele não poderá mais entrar no sistema.',()=>db.collection('users').doc(id).delete().then(()=>toast('Usuário excluído')).catch(x=>toast('Erro: '+x.code,'err')))},
+ lgM(m){lgMode=m;$$('#lgf .up').forEach(e=>e.classList.toggle('hidden',m!='up'));$('#tin').className='btn sm '+(m=='in'?'b1':'b2');$('#tup').className='btn sm '+(m=='up'?'b1':'b2');$('#lgb').textContent=m=='in'?'Entrar':'Criar conta';$('#lge').textContent='';$('#lgp').autocomplete=m=='in'?'current-password':'new-password'},
+ dlH(id){ask('Excluir este registro do histórico?',()=>{S.hist=S.hist.filter(h=>h.id!=id);save();R();toast('Registro excluído')})},
+ rmF(){fotoCur='';$('#vf').value='';fmPrev()},
+ exJ(){const b=new Blob([JSON.stringify({app:'tdfrota',v:1,data:S})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='backup-frota-'+ymd(new Date())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3);try{localStorage.setItem(K+'_bk',new Date().toISOString())}catch(e){}bk();toast('Backup salvo na pasta de downloads')},
+ rmD(){if(!S.veh.some(v=>DEMO.has(v.id))&&!S.vend.some(s=>DEMO.has(s.id))&&!S.hist.some(h=>DEMO.has(h.vid)))return toast('Não há dados de exemplo para remover','info');
+  ask('Remover os veículos, vendedores e registros de exemplo? O que você cadastrou será mantido.',()=>{S.veh=S.veh.filter(v=>!DEMO.has(v.id));S.vend=S.vend.filter(s=>!DEMO.has(s.id));S.hist=S.hist.filter(h=>!DEMO.has(h.vid));S.and=S.and.filter(a=>!DEMO.has(a.vid));A.ccV();A.ccT();save();R();toast('Dados de exemplo removidos')},'Remover exemplos','Remover')},
+ rmA(){ask('Apagar TODOS os dados (veículos, equipe e histórico)? Esta ação não pode ser desfeita.',()=>{S={veh:[],vend:[],and:[],hist:[]};A.ccV();A.ccT();save();R();toast('Todos os dados foram apagados')},'Apagar tudo','Apagar tudo')},
+ clf(){['#hd1','#hd2','#hv','#hs'].forEach(s=>$(s).value='');rH()},
+ pdf(){const L=fH();if(!L.length)return toast('Não há registros para exportar','err');
+  if(!window.jspdf)return toast('A biblioteca de PDF não carregou. Verifique a conexão com a internet','err');
+  PDFGEN(L)}
+};
+
+function PDFGEN(L){
+ const d=new window.jspdf.jsPDF({orientation:'landscape'}),W=d.internal.pageSize.getWidth(),H=d.internal.pageSize.getHeight(),tot=L.reduce((s,h)=>s+h.rod,0),avg=Math.round(L.reduce((s,h)=>s+h.min,0)/L.length),ds=L.map(h=>new Date(h.saida)),mn=new Date(Math.min(...ds)),mx=new Date(Math.max(...ds)),now=new Date(),op=i=>{const e=$(i);return e.value?e.options[e.selectedIndex].text:'Todos'},g=(a,r,b)=>d.setTextColor(a,r,b);
+ d.setFillColor(0,30,80);d.rect(0,0,W,34,'F');d.setFillColor(0,176,240);d.rect(0,34,W,1.6,'F');
+ g(255,255,255);d.setFont('helvetica','bold');d.setFontSize(19);d.text('Relatório de Test Drive',14,16);
+ d.setFont('helvetica','normal');d.setFontSize(10);g(191,216,255);d.text(EMPRESA+'  |  Controle de frota',14,25);
+ d.setFontSize(9);g(255,255,255);d.text('Emitido em '+dmy(now)+' às '+hm(now),W-14,16,{align:'right'});
+ const cw=(W-37)/4;[['Test drives',L.length],['KM total rodada',nk(tot)+' km'],['Tempo médio',dur(avg)],['Período',dmy(mn)+' a '+dmy(mx)]].forEach(([a,b],i)=>{const x=14+i*(cw+3);
+  d.setFillColor(238,244,252);d.roundedRect(x,42,cw,18,2,2,'F');d.setFillColor(0,176,240);d.rect(x,42,1.3,18,'F');
+  g(100,116,139);d.setFontSize(8);d.text(a,x+5,48.5);g(0,30,80);d.setFont('helvetica','bold');d.setFontSize(13);d.text(String(b),x+5,56.5);d.setFont('helvetica','normal')});
+ const f1=$('#hd1').value,f2=$('#hd2').value;g(100,116,139);d.setFontSize(8.5);
+ d.text('Filtros aplicados:  Veículo: '+op('#hv')+'   |   Vendedor: '+op('#hs')+(f1?'   |   De: '+dmy(new Date(f1+'T00:00')):'')+(f2?'   |   Até: '+dmy(new Date(f2+'T00:00')):''),14,67);
+ d.autoTable({startY:71,margin:{left:14,right:14,bottom:16},head:[['Data','Veículo / Placa','Vendedor','Motivo / Local','Saída','Chegada','KM Saída','KM Chegada','Total Rodado']],body:L.map(h=>[dmy(new Date(h.saida)),h.veiculo+' / '+h.placa,h.vendedor,h.motivo,hm(new Date(h.saida)),hm(new Date(h.chegada)),nk(h.kmS),nk(h.kmC),nk(h.rod)+' km']),foot:[['','','','','','','','Total',nk(tot)+' km']],styles:{fontSize:8.5,cellPadding:2.6,textColor:[51,65,85],lineColor:[225,232,242]},headStyles:{fillColor:[11,58,140],textColor:255,fontStyle:'bold'},footStyles:{fillColor:[0,30,80],textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[246,249,255]},columnStyles:{6:{halign:'right'},7:{halign:'right'},8:{halign:'right',fontStyle:'bold'}},didParseCell:c=>{if(c.column.index>5&&c.section!='body')c.cell.styles.halign='right'}});
+ const n=d.internal.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setDrawColor(225,232,242);d.line(14,H-11,W-14,H-11);d.setFontSize(8);g(100,116,139);d.text(EMPRESA+'  -  Relatório de test drive',14,H-6);d.text('Página '+i+' de '+n,W-14,H-6,{align:'right'})}
+ d.save('relatorio-test-drive-'+ymd(now)+'.pdf');toast('Relatório PDF gerado')}
+const bk=()=>{let t=null;try{t=localStorage.getItem(K+'_bk')}catch(e){}$('#lb2').textContent=t?'Último backup: '+dmy(new Date(t)):'Sem backup ainda'};
+/* ---------- Inicialização ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset.id,b);else if(e.target.id=='md')cm()});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')cm()});
+$('#fl').addEventListener('input',rH);
+['#vcor','#vm'].forEach(s=>$(s).addEventListener('input',fmPrev));
+$('#vf').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,960/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);fotoCur=c.toDataURL('image/jpeg',.82);URL.revokeObjectURL(u);fmPrev()};im.onerror=()=>toast('Não foi possível ler esta imagem','err');im.src=u});
+$('#im').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=()=>{try{let j=JSON.parse(r.result);j=j.data||j;if(!['veh','vend','and','hist'].every(k=>Array.isArray(j[k])))throw 0;
+ ask('Importar este backup? Os dados atuais do sistema serão substituídos.',()=>{S={veh:j.veh,vend:j.vend,and:j.and,hist:j.hist};A.ccV();A.ccT();save();R();toast('Backup importado com sucesso')},'Importar backup','Importar','b1')}catch(x){toast('Arquivo inválido. Escolha um backup .json gerado por este sistema','err')}};r.readAsText(f)});
+$('#mt').addEventListener('change',e=>{const o=e.target.value=='Outros';$('#ot').classList.toggle('hidden',!o);if(o)$('#ot').focus()});
+$('#brand').textContent=$('#lgbrand').textContent=EMPRESA;
+$('#nav').innerHTML=Object.entries(TT).map(([i,t])=>`<button data-a="nav" data-id="${i}"><svg class="ic"><use href="#i-${i}"/></svg>${t}</button>`).join('');
+$('#mt').innerHTML=[['Best Drive','Rota padrão'],['Visita','Cliente / externo'],['Outros','Descrever']].map(([a,b])=>`<label class="seg"><input type="radio" name="mt" value="${a}" class="sr-only"><div>${a}<small>${b}</small></div></label>`).join('');
+R();bk();show('op');save();
+/* ---------- Login, perfis (RBAC) e usuários ---------- */
+const PERF={master:'Master',adminop:'Admin Operacional',gerencia:'Gerência',vendedor:'Vendedor'};
+const hp=async p=>{try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('kolina|'+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return'p:'+p}};
+async function ensureMaster(){const r=db.collection('users').doc('admin');if(!(await r.get()).exists)await r.set({nome:'Administrador Master',login:'admin',senha:await hp('kolinadmin'),setor:'Operacional',perfil:'master',criado:Date.now()})}
+async function enter(u){ME=u;sessionStorage.setItem('tdfrota_user',u.login);await boot();
+ $('#nav').innerHTML=Object.entries(TT).filter(([i])=>ok(i)).map(([i,t])=>`<button data-a="nav" data-id="${i}"><svg class="ic"><use href="#i-${i}"/></svg>${t}</button>`).join('');
+ $('#fvw').classList.toggle('hidden',u.perfil!='master');$('#hello').textContent='Olá, '+u.nome;$('#who').textContent='Olá, '+u.nome+' · '+PERF[u.perfil];
+ $('#lg').classList.add('lgout');bgOn=false;setTimeout(()=>$('#lg').classList.add('hidden'),matchMedia('(prefers-reduced-motion:reduce)').matches?0:450);R();show('op');if(isAdm())lsU()}
+function lsU(){if(unsub)return;unsub=db.collection('users').onSnapshot(sn=>{UL=sn.docs.map(d=>d.data()).sort((a,b)=>String(a.nome).localeCompare(b.nome));rU()},e=>toast('Erro ao ler usuários: '+e.code,'err'))}
+function rU(){const m=ME&&ME.perfil=='master';$('#ul').innerHTML=UL.map(u=>{const mine=ME&&u.login==ME.login,mst=u.perfil=='master',
+ pf=(m&&!mst)?`<select class="inp" data-k="p" data-login="${esc(u.login)}" style="height:2rem;width:auto">${['vendedor','adminop','gerencia'].map(p=>`<option value="${p}"${u.perfil==p?' selected':''}>${PERF[p]}</option>`).join('')}</select>`:`<span class="pill ${mst?'p-new':u.perfil=='vendedor'?'p-man':'p-uso'}">${PERF[u.perfil]||esc(u.perfil)}</span>`,
+ can=!mst&&!mine&&(m||u.perfil=='vendedor');
+ return `<tr><td data-l="Nome"><b class="text-navy">${esc(u.nome)}</b></td><td data-l="Login">${esc(u.login)}</td><td data-l="Setor">${esc(u.setor)}</td><td data-l="Perfil">${pf}</td><td class="act n">${can?`<button data-a="dlU" data-id="${esc(u.login)}" class="btn b4 sm">Excluir</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="5" class="empty">Nenhum usuário cadastrado.</td></tr>'}
+$('#ul').addEventListener('change',e=>{const t=e.target;if(t.dataset.k!='p'||!ME||ME.perfil!='master')return;db.collection('users').doc(t.dataset.login).update({perfil:t.value}).then(()=>toast('Perfil atualizado')).catch(x=>toast('Erro: '+x.code,'err'))});
+$('#lgeye').addEventListener('click',()=>{const p=$('#lgp'),b=$('#lgeye'),v=p.type=='password';p.type=v?'text':'password';b.setAttribute('aria-pressed',v);b.setAttribute('aria-label',v?'Ocultar senha':'Mostrar senha');b.firstElementChild.classList.toggle('hidden',v);b.lastElementChild.classList.toggle('hidden',!v)});
+$('#lgf').addEventListener('submit',async e=>{e.preventDefault();const er=m=>{$('#lge').textContent=m};er('');
+ if(!db)return er('Firebase não configurado. Veja as instruções no topo do código.');
+ const lg=$('#lgl').value.trim().toLowerCase(),pw=$('#lgp').value,btn=$('#lgb');
+ if(!/^[a-z0-9._-]{3,30}$/.test(lg))return er('Login: 3 a 30 caracteres (letras, números, ponto, hífen ou _).');
+ if(pw.length<4)return er('A senha deve ter ao menos 4 caracteres.');
+ btn.disabled=true;btn.classList.add('ld');
+ try{await ensureMaster();const ref=db.collection('users').doc(lg),d=await ref.get(),h=await hp(pw);
+  if(lgMode=='up'){const nm=$('#lgn').value.trim(),sc=$('#lgs').value;if(nm.length<2)throw'Informe seu nome.';if(!sc)throw'Escolha o setor.';if(d.exists)throw'Este login já está em uso.';
+   const u={nome:nm,login:lg,senha:h,setor:sc,perfil:'vendedor',criado:Date.now()};await ref.set(u);await enter(u)}
+  else{if(!d.exists||d.data().senha!==h)throw'Login ou senha incorretos.';await enter(d.data())}
+ }catch(x){er(typeof x=='string'?x:'Erro ao conectar ao Firebase: '+(x.code||x.message))}
+ btn.disabled=false;btn.classList.remove('ld')});
+(function(){const c=$('#lgc'),x=c.getContext('2d'),P=[],m={x:-1e3,y:-1e3},still=matchMedia('(prefers-reduced-motion:reduce)').matches;let w,h;
+ const rs=()=>{w=c.width=innerWidth;h=c.height=innerHeight;P.length=0;for(let i=0,n=Math.min(100,Math.round(w*h/15000));i<n;i++)P.push({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.5,vy:(Math.random()-.5)*.5})};
+ addEventListener('resize',rs);rs();
+ $('#lg').addEventListener('pointermove',e=>{m.x=e.clientX;m.y=e.clientY});$('#lg').addEventListener('pointerleave',()=>{m.x=m.y=-1e3});
+ (function f(){if(!bgOn)return;x.clearRect(0,0,w,h);
+  for(const p of P){const dx=p.x-m.x,dy=p.y-m.y,d=Math.hypot(dx,dy);if(d<170&&d>0){p.x+=dx/d*(170-d)*.04;p.y+=dy/d*(170-d)*.04}
+   if(!still){p.x+=p.vx;p.y+=p.vy}if(p.x<0||p.x>w)p.vx*=-1;if(p.y<0||p.y>h)p.vy*=-1;
+   x.fillStyle=d<170?'rgba(0,176,240,.95)':'rgba(160,200,255,.55)';x.beginPath();x.arc(p.x,p.y,d<170?2.8:1.8,0,7);x.fill();
+   if(d<200){x.strokeStyle=`rgba(0,176,240,${(1-d/200)*.7})`;x.beginPath();x.moveTo(p.x,p.y);x.lineTo(m.x,m.y);x.stroke()}}
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const d=Math.hypot(P[i].x-P[j].x,P[i].y-P[j].y);if(d<120){x.strokeStyle=`rgba(120,180,255,${(1-d/120)*.3})`;x.beginPath();x.moveTo(P[i].x,P[i].y);x.lineTo(P[j].x,P[j].y);x.stroke()}}
+  requestAnimationFrame(f)})()})();
+if(!db)$('#lge').textContent='Firebase não configurado. Edite o firebaseConfig no topo do código (veja as instruções).';
+else{const su=sessionStorage.getItem('tdfrota_user');if(su)db.collection('users').doc(su).get().then(d=>d.exists&&enter(d.data())).catch(()=>{})}
+setInterval(()=>{if(view=='op')rE()},6e4);setInterval(tickNow,1000);
+document.addEventListener('input',e=>{const i=e.target.id;if(i=='fd'||i=='fh'){man=true;tickNow()}if(i=='mh'||i=='mdt')manA=true});
+</script>
+</body>
+</html>
